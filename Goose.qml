@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
-import qs.Utils
+import qs.Utils as Utils
 
 PanelWindow {
   id: root
@@ -293,7 +293,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      fillColor: Color.shadow; strokeWidth: 0
+      fillColor: Utils.Color.shadow; strokeWidth: 0
       PathSvg {
         path: "M " + (_ix - shadowRadiusX) + " " + _iy +
               " a " + shadowRadiusX + " " + shadowRadiusY + " 0 1 0 " + (2*shadowRadiusX) + " 0" +
@@ -306,7 +306,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      fillColor: Color.foot; strokeWidth: 0
+      fillColor: Utils.Color.foot; strokeWidth: 0
       PathSvg {
         path: "M " + (lFootPos.x - footRadius) + " " + lFootPos.y +
               " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
@@ -317,7 +317,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      fillColor: Color.foot; strokeWidth: 0
+      fillColor: Utils.Color.foot; strokeWidth: 0
       PathSvg {
         path: "M " + (rFootPos.x - footRadius) + " " + rFootPos.y +
               " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
@@ -330,7 +330,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.under; strokeWidth: 24; fillColor: "transparent"
+      strokeColor: Utils.Color.under; strokeWidth: 24; fillColor: "transparent"
       capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
       PathSvg { path:
         "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
@@ -341,7 +341,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.under; strokeWidth: 15; fillColor: "transparent"
+      strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
@@ -352,7 +352,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.under; strokeWidth: 17; fillColor: "transparent"
+      strokeColor: Utils.Color.under; strokeWidth: 17; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
@@ -363,7 +363,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.under; strokeWidth: 12; fillColor: "transparent"
+      strokeColor: Utils.Color.under; strokeWidth: 12; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
@@ -374,7 +374,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.under; strokeWidth: 15; fillColor: "transparent"
+      strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(underbodyCenter.x + _fx*7) + " " + Math.floor(underbodyCenter.y + _fy*7) +
@@ -387,7 +387,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.body; strokeWidth: 22; fillColor: "transparent"
+      strokeColor: Utils.Color.body; strokeWidth: 22; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
@@ -398,7 +398,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.body; strokeWidth: 13; fillColor: "transparent"
+      strokeColor: Utils.Color.body; strokeWidth: 13; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
@@ -409,7 +409,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.body; strokeWidth: 15; fillColor: "transparent"
+      strokeColor: Utils.Color.body; strokeWidth: 15; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
@@ -420,7 +420,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.body; strokeWidth: 10; fillColor: "transparent"
+      strokeColor: Utils.Color.body; strokeWidth: 10; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
@@ -433,7 +433,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      strokeColor: Color.beak; strokeWidth: 9; fillColor: "transparent"
+      strokeColor: Utils.Color.beak; strokeWidth: 9; fillColor: "transparent"
       capStyle: ShapePath.RoundCap
       PathSvg { path:
         "M " + Math.floor(head2End.x) + " " + Math.floor(head2End.y) +
@@ -446,7 +446,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      fillColor: Color.eye; strokeWidth: 0
+      fillColor: Utils.Color.eye; strokeWidth: 0
       PathSvg {
         path: "M " + (leftEyeX - eyeRadius) + " " + leftEyeY +
               " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (2*eyeRadius) + " 0" +
@@ -457,7 +457,7 @@ PanelWindow {
   Shape {
     anchors.fill: parent
     ShapePath {
-      fillColor: Color.eye; strokeWidth: 0
+      fillColor: Utils.Color.eye; strokeWidth: 0
       PathSvg {
         path: "M " + (rightEyeX - eyeRadius) + " " + rightEyeY +
               " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (2*eyeRadius) + " 0" +
