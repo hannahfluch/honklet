@@ -24,7 +24,11 @@ honklet exposes an IPC interface via Quickshell, allowing you to control the goo
 qs ipc call goose toggle   # show/hide the goose
 qs ipc call goose display
 qs ipc call goose hide
+qs ipc call goose death    # slump with X eyes, fade out, then hide
+qs ipc call goose hatch  # hatch from an egg after death or hide
 ```
+
+The goose hatches automatically on startup. Use `display` to revive the goose instantly or cancel either animation. `hide` and `toggle` still work immediately.
 
 ## Status
 This project is under active development. Currently only the default wander state is supported.

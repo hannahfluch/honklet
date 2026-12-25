@@ -12,15 +12,23 @@ ShellRoot {
         target: "goose"
 
         function toggle(): void {
-            goose.visible = !goose.visible
+            goose.setDisplayed(!goose.visible)
         }
 
         function display(): void {
-            goose.visible = true
+            goose.setDisplayed(true)
         }
 
         function hide(): void {
-            goose.visible = false
+            goose.setDisplayed(false)
+        }
+
+        function hatch(): void {
+            goose.hatch()
+        }
+
+        function death(): void {
+            goose.die()
         }
     }
 }

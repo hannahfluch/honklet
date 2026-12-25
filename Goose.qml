@@ -6,6 +6,7 @@ import qs.Utils as Utils
 
 PanelWindow {
   id: root
+  visible: false
   color: "transparent"
   anchors { left: true; right: true; bottom: true; top: true }
   mask: Region {}
@@ -91,12 +92,70 @@ PanelWindow {
     _iy + _ly * feetDistanceApart
   )
 
-  /* ------------------- Rig ------------------- */
-  readonly property var underbodyCenter: Qt.point(_ix + _ux * 9,  _iy + _uy * 9)
-  readonly property var bodyCenter:      Qt.point(_ix + _ux * 14, _iy + _uy * 14)
+  /* ------------------- Death ------------------- */
+  property real slump: 0
 
-  readonly property real _neckUp:      20 * (1 - neckLerp) + 10 * neckLerp
-  readonly property real _neckForward:  3 * (1 - neckLerp) + 16 * neckLerp
+  function die() {
+    if (visible && !deathAnimation.running && !hatchAnimation.running)
+      deathAnimation.start()
+  }
+
+  function setDisplayed(show) {
+    deathAnimation.stop()
+    hatchAnimation.stop()
+    visible = show
+    slump = 0
+    contentItem.opacity = 1
+  }
+
+  SequentialAnimation {
+    id: deathAnimation
+    PauseAnimation { duration: 150 }
+    NumberAnimation {
+      target: root; property: "slump"; to: 1
+      duration: 400; easing.type: Easing.OutBounce
+    }
+    PauseAnimation { duration: 450 }
+    NumberAnimation {
+      target: root.contentItem; property: "opacity"; to: 0
+      duration: 300; easing.type: Easing.InQuad
+    }
+    onFinished: root.setDisplayed(false)
+  }
+
+  /* ------------------- Hatching ------------------- */
+  property real crack: 0
+  property real hatchProgress: 0
+
+  function hatch() {
+    if (hatchAnimation.running || (visible && !deathAnimation.running))
+      return
+    crack = 0
+    hatchProgress = 0
+    hatchAnimation.start()
+
+    deathAnimation.stop()
+    slump = 0
+    contentItem.opacity = 1
+    visible = true
+  }
+
+  SequentialAnimation {
+    id: hatchAnimation
+    NumberAnimation { target: egg; property: "rotation"; from: 0; to: -12; duration: 130 }
+    NumberAnimation { target: egg; property: "rotation"; to: 12; duration: 180 }
+    NumberAnimation { target: egg; property: "rotation"; to: 0; duration: 100 }
+    NumberAnimation { target: root; property: "crack"; to: 1; duration: 160 }
+    PauseAnimation { duration: 150 }
+    NumberAnimation { target: root; property: "hatchProgress"; to: 1; duration: 550; easing.type: Easing.OutQuad }
+  }
+
+  /* ------------------- Rig ------------------- */
+  readonly property var underbodyCenter: Qt.point(_ix + _ux * 9,  _iy + _uy * 9 + 5 * slump)
+  readonly property var bodyCenter:      Qt.point(_ix + _ux * 14, _iy + _uy * 14 + 5 * slump)
+
+  readonly property real _neckUp:      lerp(20 - 10 * neckLerp, -3, slump)
+  readonly property real _neckForward:  lerp(3 + 13 * neckLerp, 17, slump)
 
   readonly property var neckBase: Qt.point(
     bodyCenter.x + _fx * 15,
@@ -123,9 +182,10 @@ PanelWindow {
   readonly property real _bx: 1.3
   readonly property real _by: 0.4
   readonly property real _slx: _lx * _bx
-  readonly property real _sly: _ly * _by
-  readonly property real _eyeBaseX: neckHeadPoint.x + _ux * 3 + _fx * 5
-  readonly property real _eyeBaseY: neckHeadPoint.y + _uy * 3 + _fy * 5
+  readonly property real _sly: _ly * (deathAnimation.running ? 0.9 : _by)
+  readonly property real eyeForward: deathAnimation.running ? 2 : 5
+  readonly property real _eyeBaseX: neckHeadPoint.x + _fx * eyeForward
+  readonly property real _eyeBaseY: neckHeadPoint.y + _uy * (deathAnimation.running ? 0 : 3) + _fy * eyeForward
   readonly property real eyeOffset: 5
   readonly property real eyeRadius: 2
   readonly property real leftEyeX:  _eyeBaseX - _slx * eyeOffset
@@ -235,7 +295,7 @@ PanelWindow {
   function tickOnce() {
     // dt
     const nowMs = Date.now()
-    const dt = Math.max(0.001, (nowMs - _lastTsMs) / 1000.0)   // seconds
+    let dt = Math.max(0.001, (nowMs - _lastTsMs) / 1000.0)   // seconds
     _lastTsMs = nowMs
     if (dt > 0.25) {
           dt = 0.016
@@ -247,9 +307,11 @@ PanelWindow {
         return
       }
 
-
-
-
+    // Keep the feet bound to the spawn point until the window has its final size.
+    if (_wanderStart === 0) {
+      lFootPos = leftFootHome
+      rFootPos = rightFootHome
+    }
     runWander()
 
     // steer
@@ -275,193 +337,242 @@ PanelWindow {
     id: ticker
     interval: 16
     repeat: true
-    running: true
+    running: root.visible && !deathAnimation.running && !hatchAnimation.running
     triggeredOnStart: true
     onTriggered: tickOnce()
   }
 
-  Component.onCompleted: {
-    lFootPos = leftFootHome
-    rFootPos = rightFootHome
-    // Spawn with a wander task
-    startWander()
-  }
+  Component.onCompleted: hatch()
 
   /* =================== DRAWING =================== */
 
-  // Shadow (float center is fine)
-  Shape {
+  /* ---- Eyes ---- */
+  function eyePath(x, y) {
+    if (deathAnimation.running)
+      return "M " + (x - 2) + " " + (y - 2) + " l 4 4 m 0 -4 l -4 4"
+    return "M " + (x - eyeRadius) + " " + y +
+           " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (2*eyeRadius) + " 0" +
+           " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (-2*eyeRadius) + " 0 Z"
+  }
+
+  Item {
     anchors.fill: parent
-    ShapePath {
-      fillColor: Utils.Color.shadow; strokeWidth: 0
-      PathSvg {
-        path: "M " + (_ix - shadowRadiusX) + " " + _iy +
-              " a " + shadowRadiusX + " " + shadowRadiusY + " 0 1 0 " + (2*shadowRadiusX) + " 0" +
-              " a " + shadowRadiusX + " " + shadowRadiusY + " 0 1 0 " + (-2*shadowRadiusX) + " 0 Z"
+    opacity: hatchAnimation.running ? Math.min(1, hatchProgress * 4) : 1
+    transform: Scale {
+      origin.x: root._ix
+      origin.y: root._iy
+      xScale: hatchAnimation.running ? hatchProgress + 0.28 * Math.sin(Math.PI * hatchProgress) : 1
+      yScale: xScale
+    }
+
+    // Shadow (float center is fine)
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        fillColor: Utils.Color.shadow; strokeWidth: 0
+        PathSvg {
+          path: "M " + (_ix - shadowRadiusX) + " " + _iy +
+                " a " + shadowRadiusX + " " + shadowRadiusY + " 0 1 0 " + (2*shadowRadiusX) + " 0" +
+                " a " + shadowRadiusX + " " + shadowRadiusY + " 0 1 0 " + (-2*shadowRadiusX) + " 0 Z"
+        }
+      }
+    }
+
+    /* Feet (float centers) */
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        fillColor: Utils.Color.foot; strokeWidth: 0
+        PathSvg {
+          path: "M " + (lFootPos.x - footRadius) + " " + lFootPos.y +
+                " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
+                " a " + footRadius + " " + footRadius + " 0 1 0 " + (-2*footRadius) + " 0 Z"
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        fillColor: Utils.Color.foot; strokeWidth: 0
+        PathSvg {
+          path: "M " + (rFootPos.x - footRadius) + " " + rFootPos.y +
+                " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
+                " a " + footRadius + " " + footRadius + " 0 1 0 " + (-2*footRadius) + " 0 Z"
+        }
+      }
+    }
+
+    /* ---- Underlayer (LightGray) ---- */
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.under; strokeWidth: 24; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+        PathSvg { path:
+          "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
+          " L " + Math.floor(bodyCenter.x - _fx*11) + " " + Math.floor(bodyCenter.y - _fy*11)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
+          " L " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.under; strokeWidth: 17; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
+          " L " + Math.floor(head1End.x) + " " + Math.floor(head1End.y)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.under; strokeWidth: 12; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
+          " L " + Math.floor(head2End.x) + " " + Math.floor(head2End.y)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(underbodyCenter.x + _fx*7) + " " + Math.floor(underbodyCenter.y + _fy*7) +
+          " L " + Math.floor(underbodyCenter.x - _fx*7) + " " + Math.floor(underbodyCenter.y - _fy*7)
+        }
+      }
+    }
+
+    /* ---- Main (White) ---- */
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.body; strokeWidth: 22; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
+          " L " + Math.floor(bodyCenter.x - _fx*11) + " " + Math.floor(bodyCenter.y - _fy*11)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.body; strokeWidth: 13; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
+          " L " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.body; strokeWidth: 15; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
+          " L " + Math.floor(head1End.x) + " " + Math.floor(head1End.y)
+        }
+      }
+    }
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.body; strokeWidth: 10; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
+          " L " + Math.floor(head2End.x) + " " + Math.floor(head2End.y)
+        }
+      }
+    }
+
+    /* ---- Beak ---- */
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        strokeColor: Utils.Color.beak; strokeWidth: 9; fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        PathSvg { path:
+          "M " + Math.floor(head2End.x) + " " + Math.floor(head2End.y) +
+          " L " + Math.floor(beakTip.x) + " " + Math.floor(beakTip.y)
+        }
+      }
+    }
+
+    Shape {
+      anchors.fill: parent
+      ShapePath {
+        fillColor: deathAnimation.running ? "transparent" : Utils.Color.eye
+        strokeColor: Utils.Color.eye
+        strokeWidth: deathAnimation.running ? 1.8 : 0
+        capStyle: ShapePath.RoundCap
+        PathSvg { path: root.eyePath(leftEyeX, leftEyeY) + " " + root.eyePath(rightEyeX, rightEyeY) }
       }
     }
   }
 
-  /* Feet (float centers) */
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      fillColor: Utils.Color.foot; strokeWidth: 0
-      PathSvg {
-        path: "M " + (lFootPos.x - footRadius) + " " + lFootPos.y +
-              " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
-              " a " + footRadius + " " + footRadius + " 0 1 0 " + (-2*footRadius) + " 0 Z"
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      fillColor: Utils.Color.foot; strokeWidth: 0
-      PathSvg {
-        path: "M " + (rFootPos.x - footRadius) + " " + rFootPos.y +
-              " a " + footRadius + " " + footRadius + " 0 1 0 " + (2*footRadius) + " 0" +
-              " a " + footRadius + " " + footRadius + " 0 1 0 " + (-2*footRadius) + " 0 Z"
-      }
-    }
-  }
+  Item {
+    id: egg
+    visible: hatchAnimation.running
+    x: root._ix - width / 2
+    y: root._iy - height
+    width: 30
+    height: 38
+    transformOrigin: Item.Bottom
+    opacity: Math.min(1, (1 - hatchProgress) * 2)
 
-  /* ---- Underlayer (LightGray) ---- */
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.under; strokeWidth: 24; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-      PathSvg { path:
-        "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
-        " L " + Math.floor(bodyCenter.x - _fx*11) + " " + Math.floor(bodyCenter.y - _fy*11)
+    Shape {
+      y: -42 * hatchProgress
+      x: 16 * hatchProgress
+      width: egg.width
+      height: egg.height
+      rotation: 55 * hatchProgress
+      ShapePath {
+        fillColor: Utils.Color.body
+        strokeColor: Utils.Color.under
+        strokeWidth: 1.5
+        PathSvg { path: "M 1 22 C 3 -6 27 -6 29 22 L 23 18 L 18 24 L 12 18 L 7 24 Z" }
       }
     }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
-        " L " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y)
+    Shape {
+      y: 7 * hatchProgress
+      x: -12 * hatchProgress
+      width: egg.width
+      height: egg.height
+      rotation: -30 * hatchProgress
+      ShapePath {
+        fillColor: Utils.Color.body
+        strokeColor: Utils.Color.under
+        strokeWidth: 1.5
+        PathSvg { path: "M 1 22 C 0 42 30 42 29 22 L 23 18 L 18 24 L 12 18 L 7 24 Z" }
       }
     }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.under; strokeWidth: 17; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
-        " L " + Math.floor(head1End.x) + " " + Math.floor(head1End.y)
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.under; strokeWidth: 12; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
-        " L " + Math.floor(head2End.x) + " " + Math.floor(head2End.y)
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.under; strokeWidth: 15; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(underbodyCenter.x + _fx*7) + " " + Math.floor(underbodyCenter.y + _fy*7) +
-        " L " + Math.floor(underbodyCenter.x - _fx*7) + " " + Math.floor(underbodyCenter.y - _fy*7)
-      }
-    }
-  }
-
-  /* ---- Main (White) ---- */
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.body; strokeWidth: 22; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(bodyCenter.x + _fx*11) + " " + Math.floor(bodyCenter.y + _fy*11) +
-        " L " + Math.floor(bodyCenter.x - _fx*11) + " " + Math.floor(bodyCenter.y - _fy*11)
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.body; strokeWidth: 13; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(neckBase.x) + " " + Math.floor(neckBase.y) +
-        " L " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y)
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.body; strokeWidth: 15; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(neckHeadPoint.x) + " " + Math.floor(neckHeadPoint.y) +
-        " L " + Math.floor(head1End.x) + " " + Math.floor(head1End.y)
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.body; strokeWidth: 10; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(head1End.x) + " " + Math.floor(head1End.y) +
-        " L " + Math.floor(head2End.x) + " " + Math.floor(head2End.y)
-      }
-    }
-  }
-
-  /* ---- Beak ---- */
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      strokeColor: Utils.Color.beak; strokeWidth: 9; fillColor: "transparent"
-      capStyle: ShapePath.RoundCap
-      PathSvg { path:
-        "M " + Math.floor(head2End.x) + " " + Math.floor(head2End.y) +
-        " L " + Math.floor(beakTip.x) + " " + Math.floor(beakTip.y)
-      }
-    }
-  }
-
-  /* ---- Eyes (float centers, r=2) ---- */
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      fillColor: Utils.Color.eye; strokeWidth: 0
-      PathSvg {
-        path: "M " + (leftEyeX - eyeRadius) + " " + leftEyeY +
-              " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (2*eyeRadius) + " 0" +
-              " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (-2*eyeRadius) + " 0 Z"
-      }
-    }
-  }
-  Shape {
-    anchors.fill: parent
-    ShapePath {
-      fillColor: Utils.Color.eye; strokeWidth: 0
-      PathSvg {
-        path: "M " + (rightEyeX - eyeRadius) + " " + rightEyeY +
-              " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (2*eyeRadius) + " 0" +
-              " a " + eyeRadius + " " + eyeRadius + " 0 1 0 " + (-2*eyeRadius) + " 0 Z"
+    Shape {
+      opacity: 1 - crack
+      ShapePath {
+        strokeColor: Utils.Color.under
+        fillColor: Utils.Color.body
+        strokeWidth: 1.5
+        PathSvg { path: "M 1 22 C 3 -6 27 -6 29 22 C 30 42 0 42 1 22 Z" }
       }
     }
   }
